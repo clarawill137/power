@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Стенд «Силы»</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+  body { margin: 0; background: #17121a; color: #efe4e6; font: 15px/1.5 -apple-system, system-ui, sans-serif; }
+  #chat { padding: 10px 12px 90px; }
+  .mes { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2b2230; }
+  .mes .avatar { width: 44px; height: 44px; border-radius: 50%; flex: none; }
+  .mes_block { flex: 1; min-width: 0; }
+  .ch_name { font-weight: 700; margin-bottom: 4px; }
+  .mes_text p { margin: 0 0 8px; }
+  #form_sheld { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #211a24; border-top: 1px solid #3a2e3d; }
+  #leftSendForm { display: flex; gap: 12px; font-size: 20px; color: #bfb2b8; }
+  #leftSendForm .fa-solid::before { content: '☀'; }
+  #form_sheld textarea { flex: 1; height: 38px; border-radius: 10px; background: #15111a; border: 1px solid #3a2e3d; color: inherit; }
+  #trk { margin: 12px; padding: 12px; border-radius: 14px; background: #1f1820; border: 1px solid #3a2e3d; }
+</style></head>
+<body>
+<div id="extensionsMenu"></div><div id="extensions_settings2"></div>
+<div id="chat"></div>
+<div id="trk"></div>
+<div id="form_sheld"><div id="leftSendForm"></div><textarea placeholder="Пиши…"></textarea></div>
+<script type="module">
+const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
+const stamp = (d, t) => ({ timestamp: { story_date: d, story_time: t } });
+const chat = [
+  { name: 'Bucky Barnes', mes: 'На складе в Ред-Хуке пахло соляркой и ржавчиной. У ворот — двое с автоматами, третий на галерее.', is_user: false, horae_meta: stamp('21.11.2024', '22:10') },
+  { name: 'Хеди Барлоу', mes: 'Хеди вскинула ладонь — волна снесла ворота вместе с охранниками.', is_user: true },
+  { name: 'Bucky Barnes', mes: 'Ворота сорвало с петель. Баки рванул к галерее, пока те двое ещё пытались подняться.', is_user: false, horae_meta: stamp('21.11.2024', '22:12') },
+  { name: 'Хеди Барлоу', mes: 'Третий открыл огонь — Хеди шагнула навстречу и приняла очередь в ладони.', is_user: true },
+];
+let date = '21.11.2024', time = '22:12';
+let stones = { who: 'Хеди Барлоу', lvl: 52, mode: 'hum', pend: false };
+const trackers = [];
+const ctx = {
+  chat, chatMetadata: { integrity: 'stand' }, extensionSettings: {}, name1: 'Хеди Барлоу', name2: 'Bucky Barnes',
+  saveMetadataDebounced() {}, saveSettingsDebounced() {}, setExtensionPrompt(k, v) { window.__note = v; },
+  extension_prompt_types: { IN_CHAT: 1 }, extension_prompt_roles: { SYSTEM: 0 },
+  eventSource: { on() {} }, event_types: {}, SlashCommandParser: { addCommandObject() {} }, SlashCommand: { fromProps: (x) => x },
+};
+window.SillyTavern = { getContext: () => ctx };
+window.jQuery = window.$ = (fn) => { if (typeof fn === 'function') setTimeout(fn, 0); return { fadeOut() {} }; };
+const api = {
+  worldState: () => ({ timestamp: { story_date: date, story_time: time }, scene: { location: 'склад в Ред-Хуке', characters_present: ['Хеди Барлоу', 'Bucky Barnes'] } }),
+  parseDate: (s) => { const m = String(s).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; },
+  hash: (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); },
+  canonName: (n) => String(n || '').trim(), sameName: (a, b) => norm(a) === norm(b), shortName: (n) => String(n).split(' ')[0],
+  chatArr: () => chat, hasChat: () => true, plainText: (t) => String(t || ''), chatMeta: () => ({ fight: { stage: 'clash' } }),
+  senses: { stones: () => stones, hurt: () => ({ lvl: 1, n: 1 }), needs: () => ({ energy: 64 }), fx: () => [] },
+  toast: (k, m) => console.log('toast', k, m), decorateSoon() {}, updatePrompt() {},
+  shelf: { tracker: (t) => trackers.push(t) },
+};
+window.LifeBridge = { register(mod) { mod.init?.(api); return true; }, joins: [] };
+function paintChat() {
+  document.getElementById('chat').innerHTML = chat.map((m, i) => `<div class="mes" mesid="${i}" is_user="${m.is_user}"><div class="avatar" style="background:${m.is_user ? 'linear-gradient(135deg,#b0306a,#7a1f48)' : 'linear-gradient(135deg,#2d5aa8,#1d3c78)'}"></div><div class="mes_block"><div class="ch_name">${m.name}</div><div class="mes_text"><p>${m.mes}</p></div></div></div>`).join('');
+}
+paintChat();
+await import('../index.js');
+const C = await import('../core.js');
+const U = await import('../ui.js');
+await new Promise(r => setTimeout(r, 650));   // регистрация в «Life»
+const seq = (list) => { let k = 0; return () => list[k++ % list.length]; };
+const r20 = (n) => (n - 0.5) / 20, r100 = (n) => (n - 0.5) / 100;
+C.resolve({ tech: 'push', lvl: 3, src: 'kin', mes: 1, what: 'волна снесла ворота с охранниками' }, seq([r20(9), r100(12)]));
+C.resolve({ tech: 'absorb', lvl: 4, mes: 3, what: 'приняла очередь в ладони' }, seq([r20(17), r100(70)]));
+C.M().sugg.push({ name: 'Световая игла', can: 'свернуть свет в тугую нить и прожечь стекло', lim: '', src: ['light'], out: 'light', uses: 2, mes: 1 });
+C.arm('flash', 2, 'light');
+window.__C = C; window.__U = U; window.__trackers = trackers;
+window.__setYear = (d) => { date = d; time = '12:00'; chat.forEach(m => { if (m.horae_meta) m.horae_meta.timestamp.story_date = d; }); stones = d.endsWith('2024') ? stones : null; };
+window.__stones = (s) => { stones = s; };
+window.__paint = () => { paintChat(); U.paintChips(); U.paintBtn(); document.getElementById('trk').innerHTML = trackers[0]?.html?.() || ''; };
+window.__paint();
+window.__ready = true;
+</script>
+</body></html>

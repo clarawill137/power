@@ -1,0 +1,13 @@
+{
+    "display_name": "Сила",
+    "loading_order": 95,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Дарья + Claude",
+    "version": "0.1.0",
+    "homePage": "https://github.com/clarawill137/power",
+    "auto_update": false,
+    "generate_interceptor": "hpower_intercept"
+}
