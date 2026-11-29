@@ -5,7 +5,7 @@
 
 import * as D from './data.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const H = 36e5;
 const MAXQ = 160;
 
@@ -279,7 +279,7 @@ function fxFor(eff, res, hit) {
     if (res === 'wild' || (hit && eff >= 4)) add('heat', eff >= 5 ? 6 : 3);
     if (hit && eff >= 3) add('ache', 24);
     if (eff >= 6) add('drain', 12);
-    if (res === 'crit') add('flow', 2);
+    if (res === 'crit' && !hit) add('flow', 2);
     return out;
 }
 function suggest(name, what, src, outK, u) {
@@ -504,7 +504,7 @@ export function rollLine(r, U = short(owner())) {
     const lv = D.LVL[r.lvl];
     const o = D.byId(D.OUTPUTS, r.out);
     const stone = r.stone ? D.STONES.find(g => g.id === r.stone) : null;
-    return `${U} — «${r.name}»${o ? ` (${o.n})` : ''}${r.what && r.what !== r.name ? `: ${r.what}` : ''}; ступень ${r.lvl} «${lv.n}»${r.amp ? `, Камни усилили до ${r.eff}` : ''} — ${D.OUT[r.res].n}: ${D.OUT[r.res].t}; ${r.hit ? `отдача: ${r.back}` : 'без отдачи'}${stone ? `; отклик Камня ${stone.n}: ${stone.inf.split(';')[r.stones === 'calm' ? 0 : 1]?.trim() || stone.inf}` : ''}`;
+    return `${U} — «${r.name}»${o && norm(o.n) !== norm(r.name) ? ` (${o.n})` : ''}${r.what && r.what !== r.name ? `: ${r.what}` : ''}; ступень ${r.lvl} «${lv.n}»${r.amp ? `, Камни усилили до ${r.eff}` : ''} — ${D.OUT[r.res].n}: ${D.OUT[r.res].t}; ${r.hit ? `отдача: ${r.back}` : 'без отдачи'}${stone ? `; отклик Камня ${stone.g || stone.n}: ${stone.inf.split(';')[r.stones === 'calm' ? 0 : 1]?.trim() || stone.inf}` : ''}`;
 }
 /** Строка для соседей (Life «Кубики», «Вкус»): исход на её пост u. */
 export function lineFor(u) { const r = rollFor(u); return r ? `Сила: ${rollLine(r)}` : ''; }
@@ -526,9 +526,11 @@ export function promptNote(type) {
         try { const f = A?.chatMeta?.()?.fight; fight = !!f?.stage && !['over', 'off', ''].includes(f.stage); } catch { /* */ }
         const out = [];
         if (r || fight || q >= 20 || (st && st.mode !== 'calm') || fx.length) {
-            const ts = techs().slice().sort((a, b) => (b.uses || 0) - (a.uses || 0)).slice(0, 6);
             const sm = st ? D.STONE_MODE[st.mode] : null;
-            out.push(`[Сила ${U} — трансмутация энергии (механику ведёт расширение «Сила», исходы решает кубик): в теле заряд ${q} из предела ${lim.v} (${lim.n})${q > lim.v ? ' — выше предела: жжёт изнутри, трещины на руках светятся' : q >= lim.v * 0.7 ? ' — много, держать тяжело' : ''}.${sm ? ` Камни ${sm.n}: ${sm.t}.` : ''}${fx.length ? ` Следы: ${fx.map(x => x.n).join('; ')}.` : ''} Выученные приёмы: ${ts.map(t => `${t.name} — ${t.can}; не может: ${t.lim}`).join(' | ')}. Без приёма — на ходу только простое и с риском; сверх списка и сверх предела сила не делает.]`);
+            // приёмы с пределами — только когда силу применяют или идёт бой (иначе хватит состояния)
+            const first = (t) => String(t || '').split(';')[0].trim().replace(/[,:\s]+$/, '');
+            const ts = r || fight ? techs().slice().sort((a, b) => (b.uses || 0) - (a.uses || 0)).slice(0, 6) : [];
+            out.push(`[Сила ${U} — трансмутация энергии (механику ведёт расширение «Сила», исходы решает кубик): в теле заряд ${q} из предела ${lim.v} (${lim.n})${q > lim.v ? ' — выше предела: жжёт изнутри, трещины на руках светятся' : q >= lim.v * 0.7 ? ' — много, держать тяжело' : ''}.${sm ? ` Камни ${sm.n}: ${sm.t}.` : ''}${fx.length ? ` Следы: ${fx.map(x => x.n).join('; ')}.` : ''}${ts.length ? ` Выученные приёмы: ${ts.map(t => `${t.name} — ${first(t.can)} (не может: ${first(t.lim)})`).join(' | ')}. Без приёма — на ходу только простое и с риском; сверх этого и сверх предела сила не делает.` : ''}]`);
         }
         if (r) out.push(`[Сила — кубик этого хода (исход уже решён, сыграй ровно его): ${rollLine(r, U)}. После выброса в теле ~${r.c1}.${r.hit ? ` Отдачу решил кубик — это исключение из «не пиши за игрока»: опиши, что видно снаружи (трещины, кровь, как её шатнуло), но не её слова, решения и мысли.` : ''} Чем кончилось для других — по сцене, без новых сил и ран сверх этого.]`);
         return out.join('\n');
