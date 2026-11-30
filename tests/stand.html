@@ -69,6 +69,8 @@ C.arm('flash', 2, 'light');
 window.__C = C; window.__U = U; window.__trackers = trackers;
 window.__setYear = (d) => { date = d; time = '12:00'; chat.forEach(m => { if (m.horae_meta) m.horae_meta.timestamp.story_date = d; }); stones = d.endsWith('2024') ? stones : null; };
 window.__stones = (s) => { stones = s; };
+// 0.1.2: эпоха без Камней (Life: senses.stonesHere() === false)
+window.__noStonesEra = (v) => { if (v) api.senses.stonesHere = () => false; else delete api.senses.stonesHere; };
 window.__paint = () => { paintChat(); U.paintChips(); U.paintBtn(); document.getElementById('trk').innerHTML = trackers[0]?.html?.() || ''; };
 window.__paint();
 window.__ready = true;

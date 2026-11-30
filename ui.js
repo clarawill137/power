@@ -75,7 +75,8 @@ function coreSvg(q, lim, st, last, sev) {
     const glow = mode === 'attack' ? 1 : mode === 'hum' ? 0.75 : st ? 0.4 : 0.12;
     const lit = last ? D.STONE_OF[last.out] : '';
     const ang = (k) => -Math.PI / 2 + (k * Math.PI) / 3;
-    const gems = D.STONES.map((g, k) => {
+    // 0.1.2: в эпохе без Камней (всё, кроме основной ролки) кольца Камней нет вовсе
+    const gems = !C.stonesEra() ? '' : D.STONES.map((g, k) => {
         const x = 150 + Math.cos(ang(k)) * 133, y = 150 + Math.sin(ang(k)) * 133;
         const on = lit === g.id && !!st;
         return `<g class="hp-gem${on ? ' on' : ''}${st ? '' : ' off'}" style="--c:${g.c};--g:${on ? 1 : glow}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="16" class="halo"/><path d="M${x.toFixed(1)} ${(y - 10).toFixed(1)} l8 10 l-8 10 l-8 -10 Z" class="gem"/><title>${esc(g.n)}</title></g>`;
@@ -126,9 +127,13 @@ export function render() {
     const lim = C.limitNow();
     app.className = `hp skin-${skin()}${C.cfg().fx ? '' : ' nofx'}${app.classList.contains('on') ? ' on' : ''}`;
     const y = C.storyYear();
-    app.querySelector('.hp-top').innerHTML = `<div class="hp-brand">${SUN}<div><b>СОЛЯРИС</b><small>${esc(C.short(C.owner()))} · ${esc(lim.n)}${y ? ` · ${y}` : ''}</small></div></div><button class="hp-x" data-hp="close" aria-label="Закрыть">${ic('x')}</button>`;
+    // 0.1.2: имени «Солярис» до весны 2014-го нет (сороковые, Гидра) — тогда экран просто «Сила»
+    const brand = y && y < 2014 ? 'СИЛА' : 'СОЛЯРИС';
+    app.querySelector('.hp-top').innerHTML = `<div class="hp-brand">${SUN}<div><b>${brand}</b><small>${esc(C.short(C.owner()))} · ${esc(lim.n)}${y ? ` · ${y}` : ''}</small></div></div><button class="hp-x" data-hp="close" aria-label="Закрыть">${ic('x')}</button>`;
     const sg = C.M().sugg.length;
-    app.querySelector('.hp-tabs').innerHTML = TABS.map(([k, l, i]) => `<button class="${ui.tab === k ? 'on' : ''}" data-hp="tab" data-v="${k}">${ic(i)}<span>${l}</span>${k === 'techs' && sg ? `<i>${sg}</i>` : ''}</button>`).join('');
+    // 0.1.2: вне эпохи Камней вкладки «Камни» нет
+    if (ui.tab === 'stones' && !C.stonesEra()) ui.tab = 'now';
+    app.querySelector('.hp-tabs').innerHTML = TABS.filter(([k]) => k !== 'stones' || C.stonesEra()).map(([k, l, i]) => `<button class="${ui.tab === k ? 'on' : ''}" data-hp="tab" data-v="${k}">${ic(i)}<span>${l}</span>${k === 'techs' && sg ? `<i>${sg}</i>` : ''}</button>`).join('');
     const main = app.querySelector('.hp-main');
     const top = ui.fresh ? 0 : main.scrollTop;
     ui.fresh = false;
@@ -175,7 +180,7 @@ function nowHtml() {
         <div class="hp-adj"><button data-hp="q-" aria-label="Меньше">${ic('minus')}</button><span>${esc(stateWord(q, lim))}</span><button data-hp="q+" aria-label="Больше">${ic('plus')}</button></div>
         <div class="hp-kvs">
             <div><span>Предел тела</span><b>${lim.v}</b><small>${esc(lim.n)}</small></div>
-            <div><span>Камни</span><b class="${st ? `m-${st.mode}` : ''}">${sm ? esc(sm.n) : '—'}</b><small>${sm ? esc(sm.t.split(' — ')[0]) : 'не в ней'}</small></div>
+            <div><span>Камни</span><b class="${st ? `m-${st.mode}` : ''}">${sm ? esc(sm.n) : '—'}</b><small>${sm ? esc(sm.t.split(' — ')[0]) : C.stonesEra() ? 'не в ней' : 'не в этой эпохе'}</small></div>
             <div><span>Тело</span><b>${body.hurt >= 2 ? 'ранена' : body.tired ? 'вымотана' : 'в порядке'}</b><small>${body.serum ? 'сыворотка действует' : `раны ${body.hurt || 0}/4`}</small></div>
         </div>
     </section>
@@ -250,7 +255,7 @@ function stonesHtml() {
         ? `<div class="hp-st-h m-${st.mode}"><b>${esc(sm.n)}</b><span>${esc(sm.t)}</span>
             <div class="hp-st-g"><i style="width:${Math.round(Number(st.lvl) || 0)}%"></i><em style="left:35%"></em><em style="left:70%"></em></div>
             <small>Контроль ${sm.ctl > 0 ? '+' : ''}${sm.ctl}${sm.lvl ? ` · выброс на ступень сильнее задуманного` : ''}${st.mode === 'attack' ? ' · отдача +25%' : st.mode === 'hum' ? ' · отдача +8%' : ''}${st.pend ? ' · приступ — сыграй его' : ''}</small></div>`
-        : `<p class="hp-empty">${y && y < (Number(C.cfg().stonesFrom) || 2023) ? `В ${y}-м Камней в ней ещё нет — они придут после Финала.` : 'Камни в Life выключены или не знают, чьи они (Life → Психика → Камни).'}</p>`;
+        : `<p class="hp-empty">${y && y < (Number(C.cfg().stonesFrom) || 2023) ? `В ${y}-м Камней в ней ещё нет — они придут после Финала.` : !C.stonesEra() ? 'В этой эпохе Камней в ней нет — они только в основной ролке.' : 'Камни в Life выключены или не знают, чьи они (Life → Психика → Камни).'}</p>`;
     return `<section class="hp-card hp-stones">${head}
         <div class="hp-st-list">${D.STONES.map(g => { const outs = Object.entries(D.STONE_OF).filter(([, v]) => v === g.id).map(([k]) => D.byId(D.OUTPUTS, k)?.n).filter(Boolean); return `<div class="hp-st-i" style="--c:${g.c}"><i></i><div><b>${esc(g.n)}</b><small>${esc(g.inf)}</small>${outs.length ? `<em>откликается на: ${esc(outs.join(', '))}</em>` : ''}</div></div>`; }).join('')}</div>
         <p class="hp-dim">Состояние Камней ведёт Life по времени истории: к норме за сутки, сила и стресс разгоняют, покой гасит. Здесь — как оно влияет на силу: контроль, отдача, мощь сверх задуманного и отклик Камня в броске.</p>

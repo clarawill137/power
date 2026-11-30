@@ -107,6 +107,12 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     ok(pg.locator('#hp-app.skin-sepia').count() == 1 and 'ещё нет' in pg.inner_text('.hp-main'), '1944: сепия, Камней в ней ещё нет')
     pg.screenshot(path=f'{SHOTS}/12-sepia.png')
+    # 0.1.2: эпоха без Камней — ни вкладки, ни кольца; до весны 2014-го экран зовётся «Сила»
+    pg.evaluate("window.__noStonesEra(true); window.__U.open('stones')")
+    pg.wait_for_timeout(300)
+    ok(pg.locator('.hp-tabs button[data-v="stones"]').count() == 0 and pg.locator('.hp-gem').count() == 0 and 'СИЛА' in pg.inner_text('.hp-top'), '1944 без Камней в эпохе: ни вкладки Камней, ни кольца, экран «Сила»')
+    pg.screenshot(path=f'{SHOTS}/13-no-stones-era.png')
+    pg.evaluate("window.__noStonesEra(false)")
     ok(not errors, f'ошибок на странице нет: {errors[:3]}')
     b.close()
 srv.shutdown()

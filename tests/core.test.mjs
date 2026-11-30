@@ -97,6 +97,13 @@ t(pv.amp === 1 && pv.eff === 4 && pv.mods.some(m => /Камни гудят/.test
 date = '12.05.2014';
 t(C.limitNow().k === 'pre' && !C.stonesLive(), '2014: до сыворотки, Камней в ней нет');
 date = '21.11.2024';
+// 0.1.2: эпоха без Камней (Life говорит stonesHere() === false) — Камней нет, даже если дата позже Финала или её нет
+api.senses.stonesHere = () => false;
+t(!C.stonesEra() && !C.stonesLive() && C.limitNow().k === 'serum', 'эпоха без Камней: их нет и в «Силе», предел — сыворотка');
+api.senses.stonesHere = () => true;
+t(C.stonesEra() && C.stonesLive()?.mode === 'hum', 'эпоха Камней (основная ролка): Камни из Life');
+delete api.senses.stonesHere;
+t(C.stonesEra(), 'старый Life без stonesHere — как раньше');
 stones = null;
 t(C.limitNow().k === 'serum', '2024 без Камней в Life — сыворотка');
 stones = { who: 'Хеди Барлоу', lvl: 80, mode: 'attack', pend: true };

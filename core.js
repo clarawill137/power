@@ -109,9 +109,14 @@ export const storyYear = () => { const t = storyNow(); return t != null ? new Da
 
 // ───────────── что Life знает о теле ─────────────
 
-/** Камни из Life — только там, где они уже в ней (после Финала). */
+/** Есть ли Камни в этой эпохе по Life (0.1.2: только основная ролка — её слова 30.11). Старый Life без ответа — да. */
+export function stonesEra() {
+    try { const f = A?.senses?.stonesHere; return typeof f === 'function' ? f() !== false : true; } catch { return true; }
+}
+/** Камни из Life — только там, где они уже в ней (после Финала) и в эпохе, где они есть (основная ролка). */
 export function stonesLive() {
     try {
+        if (!stonesEra()) return null;
         const s = A?.senses?.stones?.();
         if (!s || !owns(s.who)) return null;
         const y = storyYear();
