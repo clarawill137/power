@@ -5,7 +5,7 @@
 
 import * as D from './data.js';
 
-export const VERSION = '0.1.3';
+export const VERSION = '0.1.4';
 export const H = 36e5;
 const MAXQ = 160;
 
@@ -216,9 +216,53 @@ export function techFor(src, out) { return techs().find(t => t.out === out && (!
 
 // ───────────── живые записи: заряд и следы ─────────────
 
-export const keyOf = (i) => { const m = chat()[i]; return m ? `${i}:${hash(m.mes || '')}` : ''; };
+// Картинка — не история. SLAY, когда дорисует, меняет её тег (путь, loading/decoding, ролик вместо картинки, метка промта), и
+// ключ, посчитанный по всему тексту, «терял» пост: записанное пропадало, хотя история та же. Ключ — по тексту без картинок;
+// записи, сделанные раньше, узнаём по прежнему виду тега и перекладываем под новый ключ.
+const MEDIA_RE = /<(?:img|video)\b(?:[^>"']|"[^"]*"|'[^']*')*>(?:\s*<\/video>)?/gi;
+const VOL_RE = / (?:loading|decoding|preload|poster|data-iig-error)="[^"]*"| (?:controls|autoplay|loop|muted|playsinline)(?=[ >])/gi;
+export const bareText = (s) => { const t = String(s || ''); return /<(?:img|video)\b/i.test(t) ? t.replace(MEDIA_RE, x => (x.length > 12000 ? x : '<media>')) : t; };
+/** Ключи, под которыми этот же текст записывали до сих пор: как есть и с ещё не нарисованной картинкой. */
+export function oldTexts(mes) {
+    const t = String(mes || '');
+    if (!/<(?:img|video)\b/i.test(t)) return [];
+    const gen = t.replace(MEDIA_RE, x => x.replace(VOL_RE, '').replace(/\bsrc="[^"]*"/i, 'src="[IMG:GEN]"'));
+    return [...new Set([t, gen, gen.replace(/,"pm":"[^"]*"/g, '')])];
+}
+const keyMemo = new WeakMap();
+const sumOf = (m) => {
+    const mes = String(m?.mes || ''), c = keyMemo.get(m);
+    if (c && c.mes === mes) return c;
+    const n = { mes, h: hash(bareText(mes)), old: null };
+    keyMemo.set(m, n);
+    return n;
+};
+export const keyOf = (i) => { const m = chat()[i]; return m ? `${i}:${sumOf(m).h}` : ''; };
 const idx = (k) => parseInt(k, 10);
-const live = (k) => { const i = idx(k); return Number.isFinite(i) && keyOf(i) === k; };
+/** Запись этого поста: ключ нынешний или прежний (до 0.1.4 считался вместе с картинками). */
+const live = (k) => {
+    const i = idx(k);
+    if (!Number.isFinite(i)) return false;
+    if (keyOf(i) === k) return true;
+    const m = chat()[i];
+    if (!m) return false;
+    const c = sumOf(m);
+    c.old ||= oldTexts(c.mes).map(hash);
+    return c.old.includes(k.slice(k.indexOf(':') + 1));
+};
+/** Life поправил текст поста, а пост тот же: заряд и бросок остаются за ним. */
+export function rekey(i, oldMes) {
+    const key = keyOf(i), s = M();
+    if (!key) return false;
+    let n = 0;
+    for (const t of [bareText(oldMes), String(oldMes ?? '')]) {
+        const old = `${i}:${hash(t)}`;
+        if (old === key) continue;
+        for (const map of [s.roll, s.rec, s.seen]) if (map && map[old] !== undefined) { if (map[key] === undefined) map[key] = map[old]; delete map[old]; n++; }
+    }
+    if (n) saveMeta();
+    return n > 0;
+}
 
 const DECAY = 10;       // заряд рассеивается: в час истории
 const DECAY_POST = 2;   // за пост, если времени нет
@@ -583,7 +627,8 @@ hpower — энергия в теле ${U} по ЭТОМУ посту, если 
 export function afterPost(i, j, m) {
     if (!cfg().on || !cfg().chron) return [];
     const s = M();
-    const key = `${i}:${hash((m || chat()[i])?.mes || '')}`;
+    const key = `${i}:${hash(bareText((m || chat()[i])?.mes))}`;
+    for (const k of Object.keys(s.rec)) if (k !== key && idx(k) === i && live(k)) delete s.rec[k];   // та же запись под прежним ключом — не считать дважды
     const h = j?.hpower;
     const abs = Math.max(0, Math.min(60, Math.round(Number(h?.absorb) || 0)));
     const rel = Math.max(0, Math.min(60, Math.round(Number(h?.release) || 0)));

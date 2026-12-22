@@ -19,6 +19,7 @@ function register() {
         id: ID,
         init(a) { api = a; C.setApi(a); },
         chron: (i) => C.chronHook(i),
+        rekey: (i, old) => C.rekey(i, old),   // Life 1.11: текст поста поправили, пост тот же
         afterPost: (i, j, m) => {
             const t = C.afterPost(i, j, m);
             if (t.length) C.toast('info', t.map(C.esc).join(' · '), '☀ Сила', { timeOut: 4000 });
