@@ -5,7 +5,7 @@
 
 import * as D from './data.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.1.3';
 export const H = 36e5;
 const MAXQ = 160;
 
@@ -466,7 +466,7 @@ export async function detectOwn(u, wait = 8000) {
     const sys = `Ты помощник рассказчика литературной ролевой на русском. Тебе дают пост игрока.${JOIN_RULE(U, techs().map(t => t.name).join(' | '))}\nОтветь только JSON: {"power":…}`;
     let j = null;
     try {
-        const ask = A?.askModel ? A.askModel([{ role: 'system', content: sys }, { role: 'user', content: `Игрок пишет за: ${owner()}\n\nПост игрока:\n${plain(chat()[u]?.mes).slice(0, 4000)}` }], 400, 'Сила') : Promise.resolve('');
+        const ask = A?.askModel ? A.askModel([{ role: 'system', content: sys }, { role: 'user', content: `Игрок пишет за: ${owner()}\n\nПост игрока:\n${plain(chat()[u]?.mes).slice(0, 24000)}` }], 400, 'Сила') : Promise.resolve('');
         const out = await Promise.race([ask, new Promise(r => setTimeout(() => r(null), wait))]);
         if (out) j = A?.extractJson ? A.extractJson(out) : JSON.parse(String(out).slice(String(out).indexOf('{'), String(out).lastIndexOf('}') + 1));
     } catch (e) { console.warn('[Сила] свой разбор', e); }
